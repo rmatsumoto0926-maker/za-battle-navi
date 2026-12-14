@@ -17,9 +17,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eceae4;--panel:#fff;--soft:#f3f1ec;--ink:#1a1b1e;--mute:#5d6067;--line:#d9d5cc;--acc:#e5432a;--cool:#56657f;--zero:#2a2b2f;--hd:#1a1b1e;color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131417;--panel:#1e2024;--soft:#272a2f;--ink:#f0efeb;--mute:#a4a6ac;--line:#353840;--cool:#6f7f9c;--zero:#000;--hd:#0b0c0e;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#131417;--panel:#1e2024;--soft:#272a2f;--ink:#f0efeb;--mute:#a4a6ac;--line:#353840;--cool:#6f7f9c;--zero:#000;--hd:#0b0c0e;color-scheme:dark}
+:root{--ok:#1f7a4d;--bg:#eceae4;--panel:#fff;--soft:#f3f1ec;--ink:#1a1b1e;--mute:#5d6067;--line:#d9d5cc;--acc:#e5432a;--cool:#56657f;--zero:#2a2b2f;--hd:#1a1b1e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--ok:#4cc38a;--bg:#131417;--panel:#1e2024;--soft:#272a2f;--ink:#f0efeb;--mute:#a4a6ac;--line:#353840;--cool:#6f7f9c;--zero:#000;--hd:#0b0c0e;color-scheme:dark}}
+:root[data-theme=dark]{--ok:#4cc38a;--bg:#131417;--panel:#1e2024;--soft:#272a2f;--ink:#f0efeb;--mute:#a4a6ac;--line:#353840;--cool:#6f7f9c;--zero:#000;--hd:#0b0c0e;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:90px}
 body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
@@ -138,6 +138,12 @@ main{max-width:1320px;margin:0 auto;padding:20px max(20px,env(safe-area-inset-ri
 .cov .ty.off{background:var(--soft);color:var(--mute)}
 .big{font-size:40px;font-weight:800;line-height:1}
 details.bk{margin-top:16px}
+.savecard{margin-top:16px}
+.savecard h3{font-size:17px;margin-top:18px}
+.savedmark{font-size:14px;font-weight:800;color:var(--ok)}
+.ok{color:var(--ok)}.ng{color:var(--acc)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
+.vh:focus-visible+label{outline:3px solid var(--acc);outline-offset:2px}
 details.bk summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
 textarea{width:100%;min-height:120px;border-radius:12px;border:2px solid var(--line);background:var(--panel);padding:10px;font-size:16px;font-family:ui-monospace,Menlo,monospace}
 
@@ -235,20 +241,34 @@ footer{max-width:1320px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-rig
   <section id="v-deck" hidden>
     <div class="dhead">
       <h2>マイデッキ <span id="cnt" class="note"></span></h2>
+      <span class="savedmark" id="savedTop" role="status"></span>
       <button class="btn soft" type="button" data-act="clear">すべてはずす</button>
     </div>
     <div id="banner"></div>
     <div class="slots" id="slots"></div>
     <div class="ana" id="team"></div>
-    <details class="bk card" id="bk">
-      <summary>バックアップ・引っ越し</summary>
-      <p class="note">ホーム画面に追加したアプリとSafariではデータが別々に保存されます。下の文字をコピーして、もう一方で「読み込む」を押すとデッキを移せます。</p>
-      <textarea id="bktext" aria-label="デッキのデータ" spellcheck="false"></textarea>
+    <div class="card savecard">
+      <h2>デッキの保存</h2>
+      <p id="saved"></p>
+      <p class="note" id="persist" hidden></p>
+      <p class="note" id="homehint" hidden>いまはSafariで開いています。共有ボタン →「ホーム画面に追加」からアプリとして使うと、デッキが消えにくくなります。Safariとホーム画面のアプリは保存場所が別なので、移すときは下の「ファイルに書き出す」を使ってください。</p>
+      <h3>バックアップ</h3>
+      <p class="note">デッキをファイルに書き出しておくと、消えてしまったときや機種変更のときに読み込んで元に戻せます。iPadでは共有メニューが開くので、「“ファイル”に保存」を選んでください。</p>
       <div class="btns" style="margin-top:10px">
-        <button class="btn" type="button" data-act="bkcopy">コピー</button>
-        <button class="btn pri" type="button" data-act="bkload">この内容を読み込む</button>
+        <button class="btn pri" type="button" data-act="fsave">ファイルに書き出す</button>
+        <input type="file" id="ffile" class="vh">
+        <label class="btn" for="ffile">ファイルから読み込む</label>
       </div>
-    </details>
+      <details class="bk" id="bk">
+        <summary>文字のコピー・貼りつけで移す</summary>
+        <p class="note">下の文字をコピーして、移したい側の同じ欄に貼りつけ、「この内容を読み込む」を押します。</p>
+        <textarea id="bktext" aria-label="デッキのデータ" spellcheck="false"></textarea>
+        <div class="btns" style="margin-top:10px">
+          <button class="btn" type="button" data-act="bkcopy">コピー</button>
+          <button class="btn pri" type="button" data-act="bkload">この内容を読み込む</button>
+        </div>
+      </details>
+    </div>
   </section>
 
   <section id="v-chart" hidden>
@@ -278,7 +298,7 @@ footer{max-width:1320px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-rig
 </dialog>
 
 <dialog id="dlgM" aria-labelledby="dlgMh">
-  <div class="dh"><h2 id="dlgMh">技を選ぶ</h2><button class="btn pri" type="button" data-act="close">完了</button></div>
+  <div class="dh"><h2 id="dlgMh">技を選ぶ</h2><span class="savedmark" id="savedM"></span><button class="btn pri" type="button" data-act="close">完了</button></div>
   <div class="dt">
     <div class="sel4" id="msel"></div>
     <div class="btns"><button class="btn" type="button" data-act="mauto">おまかせで4つ選ぶ</button><button class="btn soft" type="button" data-act="mclear">選択をクリア</button></div>
@@ -347,7 +367,14 @@ const KEY = 'zaBattleNavi.v1';
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!S || !Array.isArray(S.deck)) S = { deck: null, recent: [], foe: null, sample: true };
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+// 保存: デッキが変わったら時刻を記録し、書けたかどうかを読み戻して確かめる
+let saveOK = true, lastDeck = null;
+const save = () => {
+  const dj = JSON.stringify(S.deck);
+  if (dj !== lastDeck) { S.savedAt = Date.now(); lastDeck = dj; }
+  try { const str = JSON.stringify(S); localStorage.setItem(KEY, str); saveOK = localStorage.getItem(KEY) === str; } catch (e) { saveOK = false; }
+  renderSave();
+};
 const byName = n => D.pokemon.find(p => p.ja === n);
 
 // おまかせ技: タイプごとに一番強い攻撃技を選び、強い順に4つ
@@ -588,8 +615,57 @@ function toast(msg, onUndo) {
 }
 $('#toastBtn').addEventListener('click', () => { if (undo) undo(); $('#toast').hidden = true; undo = null; });
 
+// ---------- 保存の状態・バックアップ ----------
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+let persisted = null;
+async function askPersist() {
+  try {
+    if (navigator.storage && navigator.storage.persist) persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+  } catch (e) {}
+  renderSave();
+}
+function renderSave() {
+  const el = $('#saved'); if (!el) return;
+  const t = S.savedAt ? new Date(S.savedAt) : null;
+  const when = t ? `${t.getMonth() + 1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}` : '';
+  if (!saveOK) el.innerHTML = '<b class="ng">保存できませんでした。</b>プライベートブラウズでは保存されません。通常のタブかホーム画面のアプリで開いてください。';
+  else if (S.sample) el.innerHTML = 'いまはサンプルのデッキです。自分のポケモンを登録すると、この端末に自動で保存されます。';
+  else el.innerHTML = `<b class="ok">✓ この端末に保存済み</b>${when ? '（最後の変更 ' + when + '）' : ''}。変更するたびに自動で保存されます。`;
+  const mark = !saveOK ? '<span class="ng">保存できていません</span>' : S.sample ? '' : '✓ 保存しました' + (when ? ' ' + when.split(' ')[1] : '');
+  $('#savedTop').innerHTML = mark; $('#savedM').innerHTML = mark;
+  const p = $('#persist');
+  p.hidden = persisted === null;
+  p.innerHTML = persisted ? '<b class="ok">消えにくい設定：オン</b>（容量不足などで自動的に消されることはありません）' : '消えにくい設定：オフ（端末の判断で使えないことがあります。ホーム画面に追加したアプリで使うと消えにくくなります）';
+  $('#homehint').hidden = !(isIOS && !standalone);
+}
+const pad = n => String(n).padStart(2, '0');
+function deckFile() {
+  const d = new Date();
+  const body = JSON.stringify({ app: 'za-battle-navi', v: 1, savedAt: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`, deck: S.deck });
+  return new File([body], `zanavi-deck-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`, { type: 'application/json' });
+}
+function download(f) {
+  const u = URL.createObjectURL(f), a = document.createElement('a');
+  a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
+  toast(`${f.name} を書き出しました`);
+}
+function loadDeckText(txt) {
+  const v = JSON.parse(txt), src = Array.isArray(v) ? v : v && v.deck;
+  if (!Array.isArray(src)) throw new Error('not a deck');
+  const deck = src.filter(d => d && P.has(+d.id)).slice(0, 6).map(d => ({ id: +d.id, moves: (d.moves || []).map(Number).filter(id => M.has(id)).slice(0, 4) }));
+  const old = S.deck; S.deck = deck; changed();
+  toast(`${deck.length}匹を読み込みました`, () => { S.deck = old; changed(); });
+}
+$('#ffile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { loadDeckText(await f.text()); } catch (err) { toast('読み込めませんでした。このアプリで書き出したファイルを選んでください'); }
+});
+
 // ---------- クリック操作 ----------
-const changed = () => { S.sample = false; save(); renderDeck(); renderBattle(); };
+const changed = () => { S.sample = false; save(); renderDeck(); renderBattle(); if (persisted === false) askPersist(); };
 document.addEventListener('click', e => {
   const t = e.target.closest('button,[data-act]');
   if (!t) return;
@@ -634,12 +710,15 @@ document.addEventListener('click', e => {
       break;
     }
     case 'bkload': {
-      try {
-        const v = JSON.parse($('#bktext').value);
-        const deck = (Array.isArray(v) ? v : v.deck).filter(d => P.has(+d.id)).slice(0, 6).map(d => ({ id: +d.id, moves: (d.moves || []).map(Number).filter(id => M.has(id)).slice(0, 4) }));
-        const old = S.deck; S.deck = deck; changed();
-        toast(`${deck.length}匹を読み込みました`, () => { S.deck = old; changed(); });
-      } catch (err) { toast('読み込めませんでした。コピーした文字をそのまま貼りつけてください'); }
+      try { loadDeckText($('#bktext').value); } catch (err) { toast('読み込めませんでした。コピーした文字をそのまま貼りつけてください'); }
+      break;
+    }
+    case 'fsave': {
+      const f = deckFile();
+      const touch = isIOS || /Android/.test(navigator.userAgent);
+      if (touch && navigator.canShare && navigator.canShare({ files: [f] })) {
+        navigator.share({ files: [f], title: 'Z-A バトルナビのデッキ' }).then(() => toast('デッキを書き出しました'), err => { if (err.name !== 'AbortError') download(f); });
+      } else download(f);
       break;
     }
   }
@@ -673,7 +752,8 @@ function route() {
 addEventListener('hashchange', route);
 
 $('#built').textContent = D.built;
-renderChart(); renderDeck(); renderBattle(); route(); save();
+lastDeck = JSON.stringify(S.deck);
+renderChart(); renderDeck(); renderBattle(); route(); save(); askPersist();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

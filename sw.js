@@ -1,5 +1,5 @@
 // オフライン対応: アプリ本体はネット優先（更新をすぐ反映）、画像とフォントは一度読んだら保存して再利用
-const APP = 'za-navi-app-v1';
+const APP = 'za-navi-app-v2';
 const ASSET = 'za-navi-assets-v1';
 const SHELL = ['./', 'index.html', 'data.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
