@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Z-A バトルナビ</title>
+<meta name="claude:search" content="ポケモンレジェンズZ-A用の非公式バトル補助アプリ。相手のポケモンを入力するとタイプと弱点・耐性が表示され、登録した自分のデッキの中からおすすめのポケモンと効果的な技が順位つきで出る。タイプ相性表とチームの弱点チェックも付いた、iPad向けのタイプ相性計算機。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="バトルナビ">
+<meta name="theme-color" content="#1a1b1e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eceae4;--panel:#fff;--soft:#f3f1ec;--ink:#1a1b1e;--mute:#5d6067;--line:#d9d5cc;--acc:#e5432a;--cool:#56657f;--zero:#2a2b2f;--hd:#1a1b1e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131417;--panel:#1e2024;--soft:#272a2f;--ink:#f0efeb;--mute:#a4a6ac;--line:#353840;--cool:#6f7f9c;--zero:#000;--hd:#0b0c0e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#131417;--panel:#1e2024;--soft:#272a2f;--ink:#f0efeb;--mute:#a4a6ac;--line:#353840;--cool:#6f7f9c;--zero:#000;--hd:#0b0c0e;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:90px}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h2{font-size:21px;line-height:1.2;margin:0 0 12px}
+h3{margin:0;font-size:19px;line-height:1.25}
+p{margin:0}
+small{font-size:13px;color:var(--mute)}
+[hidden]{display:none!important}
+
+.top{position:sticky;top:0;z-index:20;background:var(--hd);color:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) max(20px,env(safe-area-inset-right,0px)) 10px max(20px,env(safe-area-inset-left,0px))}
+.top h1{margin:0 auto 0 0;font-size:24px;line-height:1.05;font-weight:800}
+.top h1 small{display:block;color:#9fa1a7;font-weight:500;font-size:13px;margin-top:3px}
+.tabs{display:flex;gap:4px;background:#2c2e33;border-radius:14px;padding:4px}
+.tabs a{display:flex;align-items:center;min-height:44px;padding:0 20px;border-radius:10px;color:#d6d7da;text-decoration:none;font-weight:800;white-space:nowrap}
+.tabs a[aria-current=page]{background:var(--acc);color:#fff}
+main{max-width:1320px;margin:0 auto;padding:20px max(20px,env(safe-area-inset-right,0px)) 32px max(20px,env(safe-area-inset-left,0px))}
+.card{background:var(--panel);border-radius:22px;padding:18px}
+
+/* 共通パーツ */
+.ty{display:inline-flex;align-items:center;min-height:30px;padding:1px 12px;border-radius:999px;background:var(--tc);color:var(--tt);font-weight:800;font-size:14px;white-space:nowrap;border:0}
+.ty.s{min-height:24px;padding:0 9px;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.pic{display:inline-grid;place-items:center;flex:none;aspect-ratio:1;border-radius:50%;background:var(--soft);background:color-mix(in srgb,var(--c) 24%,var(--panel))}
+.pic img{width:100%;height:100%;object-fit:contain}
+.mx{display:inline-grid;place-items:center;min-width:48px;height:30px;padding:0 8px;border-radius:9px;font-weight:800;font-size:15px;background:var(--soft);white-space:nowrap}
+.m4{background:#a8231b;color:#fff}.m2{background:var(--acc);color:#fff}.m05,.m025{background:var(--cool);color:#fff}.m0{background:var(--zero);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel);font-weight:800}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.soft{background:var(--soft);border-color:transparent}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.note{font-size:14px;color:var(--mute);margin-top:8px}
+
+/* バトル */
+.battle{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}
+.col{display:grid;gap:16px}
+.search{position:relative}
+.search input{width:100%;height:58px;border-radius:16px;border:2px solid var(--line);background:var(--panel);padding:0 54px 0 18px;font-size:18px;-webkit-appearance:none;appearance:none}
+.search input:focus{border-color:var(--acc);outline:none}
+.search .clr{position:absolute;right:7px;top:7px;width:44px;height:44px;border:0;border-radius:10px;background:none;font-size:22px;color:var(--mute)}
+.sugg{position:absolute;left:0;right:0;top:64px;z-index:15;list-style:none;margin:0;padding:6px;background:var(--panel);border-radius:16px;box-shadow:0 14px 36px rgba(0,0,0,.22);max-height:min(56vh,520px);overflow:auto}
+.sugg button{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:4px 10px;border:0;border-radius:12px;background:none;text-align:left}
+.sugg button.on,.sugg button:hover{background:var(--soft)}
+.sugg .pic{width:50px}
+.sugg b{display:block;line-height:1.2}
+.sugg .chips{margin-left:auto}
+.recent{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.recent button{display:flex;align-items:center;gap:6px;min-height:44px;padding:2px 14px 2px 4px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:14px;font-weight:800}
+.recent .pic{width:36px}
+
+.foe{background:var(--panel);border-radius:24px;overflow:hidden}
+.foe{container-type:inline-size}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;padding:20px 18px 0 22px;background:linear-gradient(150deg,var(--c1),var(--c2));color:var(--hi)}
+.hero .who{padding-bottom:22px}
+.hero .no{font-weight:800;opacity:.8;font-size:14px}
+.hero h2{font-size:30px;font-size:clamp(24px,6.2cqi,44px);line-height:1.05;margin:4px 0 12px;font-weight:800}
+.hero .kei{font-weight:800;margin-top:8px;font-size:17px}
+.hero .ty{box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.hero img{width:180px;width:clamp(140px,38cqi,260px);aspect-ratio:1;object-fit:contain;justify-self:end;filter:drop-shadow(0 10px 12px rgba(0,0,0,.28))}
+.fbody{padding:8px 20px 18px}
+.wk{display:grid;grid-template-columns:158px minmax(0,1fr);gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.wk:first-child{border-top:0}
+.wk .lab{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;line-height:1.2}
+.sec{margin-top:16px}
+.sec h3{font-size:16px;margin-bottom:8px}
+.atk{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0;font-size:15px}
+
+.rhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin-bottom:12px}
+.rhead h2{margin:0}
+.mons{display:grid;gap:12px}
+.mon{display:grid;grid-template-columns:96px minmax(0,1fr) 64px;gap:14px;align-items:start;background:var(--panel);border-radius:22px;padding:16px;border:3px solid transparent}
+.mon.first{border-color:var(--acc)}
+.mon>.pic{width:96px}
+.badge{display:inline-block;vertical-align:3px;margin-left:8px;padding:1px 10px;border-radius:999px;background:var(--acc);color:#fff;font-size:13px;font-weight:800}
+.mon .chips{margin-top:4px}
+.mark{display:grid;justify-items:center;font-size:36px;font-weight:800;line-height:1}
+.mark small{margin-top:6px;font-weight:800}
+.g1{color:var(--acc)}.g4{color:var(--cool)}
+.def{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:15px}
+.mv{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.mv li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 10px;border-radius:12px}
+.mv li.best{background:var(--soft)}
+.mv .nm{font-weight:800;line-height:1.3}
+.mv small{display:block;line-height:1.3}
+.mv em{font-style:normal;color:var(--acc);font-weight:800}
+.mv .bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.mv .bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+.mv li.st{opacity:.75}
+.empty{display:grid;gap:12px;justify-items:start;padding:28px}
+.ideal .chips{margin-top:6px}
+
+/* デッキ */
+.dhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:14px}
+.dhead h2{margin:0 auto 0 0}
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:var(--panel);border-left:6px solid var(--acc);border-radius:14px;padding:12px 16px;margin-bottom:14px}
+.banner p{margin-right:auto}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.slot{display:grid;gap:12px;align-content:start;background:var(--panel);border-radius:22px;padding:16px}
+.slot.add{place-items:center;min-height:230px;background:transparent;border:2px dashed var(--line);font-weight:800;font-size:18px;color:var(--mute)}
+.slot .hd{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center}
+.slot .hd .pic{width:84px}
+.smv{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.smv li{display:grid;gap:2px;padding:8px 10px;border-radius:12px;background:var(--soft);font-weight:800;font-size:15px;line-height:1.25}
+.smv li.none{color:var(--mute);font-weight:500}
+.smv .ty{justify-self:start}
+.ana{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.tw{display:grid;grid-template-columns:108px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:3px 0}
+.tw.hd{font-size:13px;color:var(--mute);font-weight:800}
+.tw .b{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:800}
+.tw .b i{display:block;height:12px;border-radius:6px;background:var(--acc)}
+.tw .r i{background:var(--cool)}
+.tw.warn .ty{box-shadow:0 0 0 3px var(--acc)}
+.cov .ty.off{background:var(--soft);color:var(--mute)}
+.big{font-size:40px;font-weight:800;line-height:1}
+details.bk{margin-top:16px}
+details.bk summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;min-height:120px;border-radius:12px;border:2px solid var(--line);background:var(--panel);padding:10px;font-size:16px;font-family:ui-monospace,Menlo,monospace}
+
+/* 相性表 */
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.readout{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:44px;margin-bottom:12px;font-size:17px;font-weight:800}
+table.chart{width:100%;min-width:780px;border-collapse:separate;border-spacing:3px;font-weight:800}
+.chart th,.chart td{text-align:center;border-radius:7px}
+.chart td{height:40px;background:var(--soft);font-size:17px;color:#fff}
+.chart thead th{height:40px;font-size:15px;background:var(--tc);color:var(--tt);min-width:40px}
+.chart thead th.corner{background:none;color:var(--mute);font-size:12px;text-align:right;padding-right:6px}
+.chart tbody th{text-align:right;padding-right:4px;white-space:nowrap}
+.chart td.m2{background:var(--acc)}.chart td.m05{background:var(--cool)}.chart td.m0{background:var(--zero)}
+.chart .hl{box-shadow:inset 0 0 0 3px var(--ink)}
+.chart .dim{opacity:.35}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:15px}
+.key span{display:flex;align-items:center;gap:6px}
+
+/* ダイアログ */
+dialog{border:0;padding:0;border-radius:24px;background:var(--panel);color:var(--ink);width:min(860px,calc(100vw - 32px));max-height:calc(100dvh - 40px);box-shadow:0 24px 60px rgba(0,0,0,.35)}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:rgba(10,10,12,.55)}
+.dh{display:flex;align-items:center;gap:12px;padding:14px 16px 12px 20px;border-bottom:1px solid var(--line)}
+.dh h2{margin:0 auto 0 0}
+.dt{padding:12px 20px 0;display:grid;gap:10px}
+.db{overflow:auto;padding:12px 20px 20px;flex:1}
+.fld{width:100%;height:52px;border-radius:14px;border:2px solid var(--line);background:var(--panel);padding:0 16px;font-size:17px;-webkit-appearance:none;appearance:none}
+.fld:focus{border-color:var(--acc);outline:none}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pbtn{display:grid;justify-items:center;gap:4px;padding:10px 8px;border-radius:18px;border:2px solid var(--line);background:var(--panel);text-align:center;line-height:1.25}
+.pbtn .pic{width:84px}
+.pbtn b{font-size:15px}
+.sel4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sel4 button{min-height:64px;border-radius:14px;border:2px dashed var(--line);background:var(--soft);display:grid;gap:3px;align-content:center;justify-items:center;padding:6px;font-weight:800;font-size:15px;line-height:1.2}
+.sel4 button.on{border-style:solid;border-color:var(--acc);background:var(--panel)}
+.tfil{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.tfil .ty{min-height:36px;flex:none;opacity:.4}
+.tfil .ty[aria-pressed=true]{opacity:1;box-shadow:0 0 0 2px var(--ink)}
+.tfil .all{background:var(--soft);color:var(--ink);opacity:1}
+.mlist{display:grid;gap:6px}
+.mrow{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:54px;padding:6px 12px;border-radius:14px;border:2px solid var(--line);background:var(--panel);text-align:left}
+.mrow .ty{justify-self:start}
+.mrow b{line-height:1.25}
+.mrow small{display:block}
+.mrow .ck{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:16px;color:#fff}
+.mrow[aria-pressed=true]{border-color:var(--acc)}
+.mrow[aria-pressed=true] .ck{background:var(--acc);border-color:var(--acc)}
+.toast{position:fixed;z-index:60;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:#1a1b1e;color:#fff;border-radius:16px;padding:6px 6px 6px 18px;box-shadow:0 12px 30px rgba(0,0,0,.3);max-width:calc(100vw - 32px)}
+.toast .btn{background:#33363c;border-color:#33363c;color:#fff}
+footer{max-width:1320px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-right,0px)) calc(28px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));color:var(--mute);font-size:13px;line-height:1.7}
+
+@media(max-width:899px){
+  .battle,.ana{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:560px){
+  .top h1 small{display:none}
+  .tabs{width:100%}.tabs a{flex:1;justify-content:center;padding:0 8px}
+  .mon{grid-template-columns:64px minmax(0,1fr) 44px;gap:10px;padding:12px}
+  .mon>.pic{width:64px}
+  .mark{font-size:28px}
+  .wk{grid-template-columns:minmax(0,1fr)}
+  .sel4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mrow{grid-template-columns:84px minmax(0,1fr) auto}
+  .tw{grid-template-columns:96px minmax(0,1fr) minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:no-preference){.sugg button,.btn,.pbtn,.mrow{transition:background-color .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Z-A バトルナビ<small>ポケモンレジェンズ Z-A 非公式サポートツール</small></h1>
+  <nav class="tabs" aria-label="画面切り替え">
+    <a href="#battle" data-v="battle">バトル</a>
+    <a href="#deck" data-v="deck">マイデッキ</a>
+    <a href="#chart" data-v="chart">相性表</a>
+  </nav>
+</header>
+
+<main>
+  <section id="v-battle" class="battle">
+    <div class="col">
+      <div>
+        <div class="search">
+          <input id="q" type="search" placeholder="相手のポケモン名・図鑑No.を入力" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="相手のポケモンを検索" role="combobox" aria-expanded="false" aria-controls="sugg">
+          <button class="clr" id="qclr" type="button" aria-label="入力を消す" hidden>×</button>
+          <ul class="sugg" id="sugg" role="listbox" hidden></ul>
+        </div>
+        <div class="recent" id="recent"></div>
+      </div>
+      <div id="foe"></div>
+    </div>
+    <div class="col" id="rank"></div>
+  </section>
+
+  <section id="v-deck" hidden>
+    <div class="dhead">
+      <h2>マイデッキ <span id="cnt" class="note"></span></h2>
+      <button class="btn soft" type="button" data-act="clear">すべてはずす</button>
+    </div>
+    <div id="banner"></div>
+    <div class="slots" id="slots"></div>
+    <div class="ana" id="team"></div>
+    <details class="bk card" id="bk">
+      <summary>バックアップ・引っ越し</summary>
+      <p class="note">ホーム画面に追加したアプリとSafariではデータが別々に保存されます。下の文字をコピーして、もう一方で「読み込む」を押すとデッキを移せます。</p>
+      <textarea id="bktext" aria-label="デッキのデータ" spellcheck="false"></textarea>
+      <div class="btns" style="margin-top:10px">
+        <button class="btn" type="button" data-act="bkcopy">コピー</button>
+        <button class="btn pri" type="button" data-act="bkload">この内容を読み込む</button>
+      </div>
+    </details>
+  </section>
+
+  <section id="v-chart" hidden>
+    <div class="card">
+      <h2>タイプ相性表</h2>
+      <div class="readout" id="readout">マスをタップすると、攻撃タイプ → 防御タイプの倍率が出ます</div>
+      <div class="scroll"><table class="chart" id="chart"></table></div>
+      <div class="key">
+        <span><span class="mx m2">◎</span>ばつぐん ×2</span>
+        <span><span class="mx m05">△</span>いまひとつ ×½</span>
+        <span><span class="mx m0">×</span>効果なし ×0</span>
+        <span><span class="mx">　</span>ふつう ×1</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>おすすめ度は「技の威力 × タイプ相性 × タイプ一致(1.5倍) × こちらの攻撃 ÷ 相手の防御（種族値）」と、相手のタイプの技を受けたときの倍率から出した目安です。タイプ相性は本編シリーズと同じ倍率で計算しています。技の威力は本編シリーズの値のため、Z-Aでの実際の値と違う場合があります。</p>
+  <p>データ：<a href="https://pokeapi.co/" style="color:inherit">PokéAPI</a>（<span id="built"></span>取得）。ポケモンに関する名称・画像の権利は任天堂・クリーチャーズ・ゲームフリーク・ポケモンに帰属します。このアプリは個人利用のための非公式ファンツールで、公式とは関係ありません。</p>
+</footer>
+
+<dialog id="dlgP" aria-labelledby="dlgPh">
+  <div class="dh"><h2 id="dlgPh">ポケモンを選ぶ</h2><button class="btn soft" type="button" data-act="close">閉じる</button></div>
+  <div class="dt"><input class="fld" id="pq" type="search" placeholder="名前・図鑑No.で検索（例：めがにうむ）" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="ポケモンを検索"></div>
+  <div class="db"><div class="pgrid" id="plist"></div></div>
+</dialog>
+
+<dialog id="dlgM" aria-labelledby="dlgMh">
+  <div class="dh"><h2 id="dlgMh">技を選ぶ</h2><button class="btn pri" type="button" data-act="close">完了</button></div>
+  <div class="dt">
+    <div class="sel4" id="msel"></div>
+    <div class="btns"><button class="btn" type="button" data-act="mauto">おまかせで4つ選ぶ</button><button class="btn soft" type="button" data-act="mclear">選択をクリア</button></div>
+    <input class="fld" id="mq" type="search" placeholder="技の名前で絞りこむ" autocomplete="off" spellcheck="false" aria-label="技を検索">
+    <div class="tfil" id="mfil"></div>
+  </div>
+  <div class="db"><div class="mlist" id="mlist"></div></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button class="btn" type="button" id="toastBtn" hidden>元に戻す</button></div>
+
+<script src="data.js"></script>
+<script>
+{
+const D = window.ZA_DATA;
+const $ = s => document.querySelector(s);
+if (!D) { document.querySelector('main').innerHTML = '<div class="card empty"><h2>データを読み込めませんでした</h2><p>data.js が index.html と同じ場所にあるか確認してください。</p></div>'; throw new Error('no data'); }
+
+// ---------- タイプ ----------
+const TN = {1:'ノーマル',2:'かくとう',3:'ひこう',4:'どく',5:'じめん',6:'いわ',7:'むし',8:'ゴースト',9:'はがね',10:'ほのお',11:'みず',12:'くさ',13:'でんき',14:'エスパー',15:'こおり',16:'ドラゴン',17:'あく',18:'フェアリー'};
+const TS = {1:'ノ',2:'闘',3:'飛',4:'毒',5:'地',6:'岩',7:'虫',8:'霊',9:'鋼',10:'炎',11:'水',12:'草',13:'電',14:'超',15:'氷',16:'竜',17:'悪',18:'妖'};
+const TC = {1:'#A8A77A',2:'#C22E28',3:'#A98FF3',4:'#A33EA1',5:'#E2BF65',6:'#B6A136',7:'#A6B91A',8:'#735797',9:'#B7B7CE',10:'#EE8130',11:'#6390F0',12:'#7AC74C',13:'#F7D02C',14:'#F95587',15:'#96D9D6',16:'#6F35FC',17:'#705746',18:'#D685AD'};
+const ORDER = [1,10,11,13,12,15,2,4,5,3,14,7,6,8,16,17,9,18];
+const lum = h => [1,3,5].map(i => { const c = parseInt(h.slice(i,i+2),16)/255; return c <= .03928 ? c/12.92 : ((c+.055)/1.055)**2.4; }).reduce((s,c,i) => s + c*[.2126,.7152,.0722][i], 0);
+const TT = {}; for (const id in TC) TT[id] = lum(TC[id]) > .2 ? '#1a1b1e' : '#ffffff';
+
+const eff = (a, defs) => defs.reduce((x, d) => x * D.eff[a-1][d-1], 1);
+const fx = m => m === 0 ? '×0' : m === .25 ? '×¼' : m === .5 ? '×½' : '×' + m;
+const mc = m => m >= 4 ? 'm4' : m >= 2 ? 'm2' : m === 0 ? 'm0' : m <= .25 ? 'm025' : m < 1 ? 'm05' : 'm1';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chip = (t, s) => `<span class="ty${s ? ' s' : ''}" style="--tc:${TC[t]};--tt:${TT[t]}">${TN[t]}</span>`;
+const kei = p => p.t.map(t => TN[t]).join('・') + ' 系';
+const CAT = ['', '変化', '物理', '特殊'];
+
+// ---------- ポケモン・技 ----------
+const P = new Map(D.pokemon.map(p => [p.id, p]));
+const M = new Map(D.moves.map(m => [m.id, m]));
+const kata = s => s.normalize('NFKC').replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60)).toLowerCase().replace(/[\s・]/g, '');
+for (const p of D.pokemon) p.key = kata(p.ja) + ' ' + p.en.toLowerCase();
+for (const m of D.moves) m.key = kata(m.ja) + ' ' + m.en.toLowerCase();
+const dexNo = p => (p.dex === 'DLC' ? 'DLC No.' : 'No.') + String(p.no).padStart(3, '0');
+
+function find(q, n = 40) {
+  q = kata(q);
+  if (!q) return [];
+  if (/^\d+$/.test(q)) return D.pokemon.filter(p => p.no === +q).slice(0, n);
+  const a = [], b = [];
+  for (const p of D.pokemon) { const i = p.key.indexOf(q); if (i === 0) a.push(p); else if (i > 0) b.push(p); }
+  return a.concat(b).slice(0, n);
+}
+
+// 画像: 公式イラスト → HOME → ドット の順に試す
+const SP = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
+const SRC = [id => SP + 'other/official-artwork/' + id + '.png', id => SP + 'other/home/' + id + '.png', id => SP + id + '.png'];
+const img = (p, alt = '') => `<img src="${SRC[0](p.id)}" data-id="${p.id}" data-k="0" alt="${esc(alt)}" loading="lazy" decoding="async">`;
+const pic = p => `<span class="pic" style="--c:${TC[p.t[0]]}">${img(p)}</span>`;
+document.addEventListener('error', e => {
+  const t = e.target;
+  if (t.tagName !== 'IMG' || !t.dataset.id) return;
+  const k = +t.dataset.k + 1;
+  if (k < SRC.length) { t.dataset.k = k; t.src = SRC[k](t.dataset.id); } else t.style.visibility = 'hidden';
+}, true);
+
+// ---------- 保存 ----------
+const KEY = 'zaBattleNavi.v1';
+let S = null;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!S || !Array.isArray(S.deck)) S = { deck: null, recent: [], foe: null, sample: true };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const byName = n => D.pokemon.find(p => p.ja === n);
+
+// おまかせ技: タイプごとに一番強い攻撃技を選び、強い順に4つ
+function autoMoves(p) {
+  const best = new Map();
+  for (const id of p.l || []) {
+    const m = M.get(id);
+    if (!m || m.c === 1 || !m.p) continue;
+    const v = m.p * (p.t.includes(m.t) ? 1.5 : 1) * (m.c === 2 ? p.s[1] : p.s[3]);
+    if (!best.has(m.t) || best.get(m.t).v < v) best.set(m.t, { id, v });
+  }
+  return [...best.values()].sort((a, b) => b.v - a.v).slice(0, 4).map(x => x.id);
+}
+if (!S.deck) {
+  S.deck = ['メガニウム','オーダイル','エンブオー','ルカリオ','ガブリアス','ゲンガー'].map(byName).filter(Boolean).map(p => ({ id: p.id, moves: autoMoves(p) }));
+  S.sample = true;
+}
+if (S.foe == null) { const f = byName('メガリザードンY') || D.pokemon[0]; S.foe = f.id; }
+if (!Array.isArray(S.recent) || !S.recent.length) S.recent = [S.foe];
+S.deck = S.deck.filter(d => P.has(d.id)).map(d => ({ id: d.id, moves: (d.moves || []).filter(id => M.has(id)).slice(0, 4) }));
+
+// ---------- 計算 ----------
+function rate(me, moveIds, foe) {
+  const rows = moveIds.map(id => M.get(id)).filter(Boolean).map(m => {
+    if (m.c === 1) return { m, st: true, v: -1 };
+    const mult = eff(m.t, foe.t), stab = me.t.includes(m.t);
+    const a = m.c === 2 ? me.s[1] : me.s[3], d = m.c === 2 ? foe.s[2] : foe.s[4];
+    return { m, mult, stab, v: (m.p || 60) * mult * (stab ? 1.5 : 1) * a / d };
+  }).sort((x, y) => y.v - x.v);
+  const best = rows.find(r => !r.st);
+  const inMult = Math.max(...foe.t.map(t => eff(t, me.t)));
+  const inType = foe.t.filter(t => eff(t, me.t) === inMult);
+  const df = { 0: 1.5, .25: 1.35, .5: 1.2, 1: 1, 2: .75, 4: .55 }[inMult] ?? 1;
+  return { me, rows, best, inMult, inType, score: (best ? best.v : 0) * df };
+}
+function grade(r) {
+  const o = r.best ? r.best.mult : 0, i = r.inMult;
+  if (o >= 2 && i <= 1) return ['◎', '有利', 'g1', 4];
+  if ((o >= 2 && i >= 2) || (o >= 1 && i <= .5)) return ['○', 'まずまず', 'g2', 3];
+  if (o === 0 || (o < 1 && i >= 2) || (o <= 1 && i >= 4)) return ['×', '不利', 'g4', 0];
+  if (o < 1 || i >= 2) return ['△', 'やや不利', 'g3', 1];
+  return ['－', 'ふつう', 'g3', 2];
+}
+
+// ---------- バトル画面 ----------
+const q = $('#q'), sugg = $('#sugg');
+let hits = [], hi = 0;
+function showSugg() {
+  hits = find(q.value, 12); hi = 0;
+  $('#qclr').hidden = !q.value;
+  if (!q.value.trim()) { sugg.hidden = true; q.setAttribute('aria-expanded', 'false'); return; }
+  sugg.innerHTML = hits.length
+    ? hits.map((p, i) => `<li><button type="button" role="option" class="${i === hi ? 'on' : ''}" data-foe="${p.id}">${pic(p)}<span><b>${esc(p.ja)}</b><small>${dexNo(p)}</small></span><span class="chips">${p.t.map(t => chip(t, 1)).join('')}</span></button></li>`).join('')
+    : '<li class="note" style="padding:12px">見つかりませんでした。ひらがな・カタカナ・英語名・図鑑No.で探せます。</li>';
+  sugg.hidden = false; q.setAttribute('aria-expanded', 'true');
+}
+function pickFoe(id) {
+  S.foe = id;
+  S.recent = [id, ...S.recent.filter(x => x !== id)].slice(0, 8);
+  save();
+  q.value = ''; sugg.hidden = true; $('#qclr').hidden = true; q.setAttribute('aria-expanded', 'false'); q.blur();
+  renderBattle();
+  if (innerWidth < 900) $('#foe').scrollIntoView({ block: 'start' });
+}
+q.addEventListener('input', showSugg);
+q.addEventListener('focus', () => { if (q.value) showSugg(); });
+q.addEventListener('keydown', e => {
+  if (sugg.hidden || !hits.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    hi = (hi + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length;
+    sugg.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === hi));
+  } else if (e.key === 'Enter') { e.preventDefault(); pickFoe(hits[hi].id); }
+  else if (e.key === 'Escape') { sugg.hidden = true; }
+});
+$('#qclr').addEventListener('click', () => { q.value = ''; showSugg(); q.focus(); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.search')) sugg.hidden = true; });
+
+function renderBattle() {
+  const f = P.get(S.foe);
+  $('#recent').innerHTML = S.recent.filter(id => P.has(id) && id !== S.foe).map(id => { const p = P.get(id); return `<button type="button" data-foe="${id}">${pic(p)}${esc(p.ja)}</button>`; }).join('');
+  if (!f) { $('#foe').innerHTML = ''; $('#rank').innerHTML = ''; return; }
+
+  // 相手の情報
+  const c1 = TC[f.t[0]], c2 = f.t[1] ? TC[f.t[1]] : `color-mix(in srgb, ${c1} 62%, #000)`;
+  const groups = [[4, 'とても効く'], [2, 'よく効く'], [.5, 'いまひとつ'], [.25, 'ほぼ効かない'], [0, '効かない']];
+  const wk = groups.map(([m, w]) => {
+    const ts = ORDER.filter(t => eff(t, f.t) === m);
+    return ts.length ? `<div class="wk"><span class="lab"><span class="mx ${mc(m)}">${fx(m)}</span>${w}</span><div class="chips">${ts.map(t => chip(t)).join('')}</div></div>` : '';
+  }).join('');
+  const atk = f.t.map(t => {
+    const se = ORDER.filter(d => D.eff[t-1][d-1] >= 2);
+    return `<p class="atk">${chip(t, 1)} の技は ${se.length ? se.map(d => chip(d, 1)).join('') + ' に ばつぐん' : 'ばつぐんを取れるタイプなし'}</p>`;
+  }).join('');
+  const safe = ORDER.filter(d => Math.max(...f.t.map(t => D.eff[t-1][d-1])) <= .5);
+  $('#foe').innerHTML = `<article class="foe">
+    <div class="hero" style="--c1:${c1};--c2:${c2};--hi:${TT[f.t[0]]}">
+      <div class="who"><p class="no">相手 ・ ${dexNo(f)}</p><h2>${esc(f.ja)}</h2>
+        <div class="chips">${f.t.map(t => chip(t)).join('')}</div><p class="kei">${esc(kei(f))}</p></div>
+      ${img(f, f.ja).replace('loading="lazy"', 'loading="eager"')}
+    </div>
+    <div class="fbody">
+      <div class="sec"><h3>この相手に使う技のタイプ</h3>${wk}</div>
+      <div class="sec"><h3>相手が得意な攻撃（${esc(kei(f))}の技）</h3>${atk}</div>
+      <div class="sec"><h3>相手の${f.t.map(t => TN[t]).join('・')}技を受けても平気なタイプ</h3><div class="chips">${safe.length ? safe.map(t => chip(t, 1)).join('') : '<span class="note">ありません</span>'}</div></div>
+    </div></article>`;
+
+  // デッキのおすすめ
+  const list = S.deck.map(d => ({ d, p: P.get(d.id) })).filter(x => x.p);
+  if (!list.length) {
+    const good = ORDER.filter(t => eff(t, f.t) >= 2);
+    $('#rank').innerHTML = `<div class="card empty"><h2>デッキがまだ空です</h2>
+      <p>手持ちのポケモンと技を登録すると、${esc(f.ja)} に出すべきポケモンと、使うべき技を順番に表示します。</p>
+      <div class="ideal"><b>いまの相手に効く技のタイプ</b><div class="chips">${good.map(t => chip(t)).join('')}</div></div>
+      <a class="btn pri" href="#deck">マイデッキを登録する</a></div>`;
+    return;
+  }
+  const rs = list.map(({ d, p }) => { const auto = !d.moves.length; const r = rate(p, auto ? autoMoves(p) : d.moves, f); return Object.assign(r, { auto, lv: grade(r)[3] }); }).sort((a, b) => b.lv - a.lv || b.score - a.score);
+  const maxV = Math.max(1, ...rs.flatMap(r => r.rows.map(x => x.v)));
+  $('#rank').innerHTML = `<div><div class="rhead"><h2>あなたのデッキから</h2><small>${esc(f.ja)} に強い順</small></div>
+    ${S.sample ? '<p class="note" style="margin:-6px 0 12px">サンプルのデッキで表示しています。マイデッキで自分のポケモンに変えてください。</p>' : ''}
+    <div class="mons">${rs.map((r, i) => monCard(r, i, maxV)).join('')}</div></div>`;
+}
+function monCard(r, i, maxV) {
+  const [mk, lab, g] = grade(r);
+  const dw = r.inMult === 0 ? '効かない' : r.inMult >= 2 ? '注意' : r.inMult <= .5 ? '受けに強い' : 'ふつう';
+  return `<article class="mon${i === 0 ? ' first' : ''}">
+    ${pic(r.me)}
+    <div><h3>${esc(r.me.ja)}${i === 0 ? '<span class="badge">いちばんおすすめ</span>' : ''}</h3>
+      <div class="chips">${r.me.t.map(t => chip(t, 1)).join('')}</div>
+      <p class="def">受けるダメージ：相手の${r.inType.map(t => TN[t]).join('・')}技で <span class="mx ${mc(r.inMult)}">${fx(r.inMult)}</span> ${dw}</p>
+      <ul class="mv">${r.rows.map(x => moveLi(x, x === r.best, maxV)).join('')}</ul>
+      ${r.auto ? '<p class="note">技が未登録のため、覚える技からおまかせで選んで計算しています。</p>' : ''}
+    </div>
+    <div class="mark ${g}">${mk}<small>${lab}</small></div>
+  </article>`;
+}
+function moveLi(x, best, maxV) {
+  const m = x.m;
+  if (x.st) return `<li class="st">${chip(m.t, 1)}<span><b class="nm">${esc(m.ja)}</b><small>変化技（ダメージなし）</small></span><span class="mx">－</span></li>`;
+  return `<li class="${best ? 'best' : ''}">${chip(m.t, 1)}<span><b class="nm">${esc(m.ja)}</b><small>${best ? '<em>いちばん効く技</em>・' : ''}${CAT[m.c]}・威力${m.p || '－'}${x.stab ? '・タイプ一致' : ''}</small></span><span class="mx ${mc(x.mult)}">${fx(x.mult)}</span><span class="bar"><i style="width:${Math.max(2, Math.round(x.v / maxV * 100))}%"></i></span></li>`;
+}
+
+// ---------- デッキ画面 ----------
+function renderDeck() {
+  $('#cnt').textContent = `${S.deck.length} / 6`;
+  $('#banner').innerHTML = S.sample && S.deck.length ? `<div class="banner"><p>いまはサンプルのデッキです。自分の手持ちに入れ替えてください。</p><button class="btn pri" type="button" data-act="clear">空にして自分のデッキを作る</button></div>` : '';
+  const cards = S.deck.map((d, i) => {
+    const p = P.get(d.id);
+    const mv = [0, 1, 2, 3].map(k => {
+      const m = M.get(d.moves[k]);
+      return m ? `<li>${chip(m.t, 1)}${esc(m.ja)}<small>${CAT[m.c]}${m.c !== 1 ? '・威力' + (m.p || '－') : ''}</small></li>` : '<li class="none">－ 未設定</li>';
+    }).join('');
+    return `<article class="slot">
+      <div class="hd">${pic(p)}<div><small>${dexNo(p)}</small><h3>${esc(p.ja)}</h3><div class="chips" style="margin-top:4px">${p.t.map(t => chip(t, 1)).join('')}</div></div></div>
+      <ul class="smv">${mv}</ul>
+      ${d.moves.length ? '' : '<p class="note" style="margin:0">技が未設定のときは、おまかせの技で計算します。</p>'}
+      <div class="btns"><button class="btn pri" type="button" data-act="moves" data-i="${i}">技を選ぶ</button><button class="btn" type="button" data-act="swap" data-i="${i}">入れ替え</button><button class="btn soft" type="button" data-act="del" data-i="${i}">はずす</button></div>
+    </article>`;
+  }).join('');
+  $('#slots').innerHTML = cards + (S.deck.length < 6 ? `<button class="slot add" type="button" data-act="add">＋ ポケモンを追加</button>` : '');
+  renderTeam();
+}
+function renderTeam() {
+  const ms = S.deck.map(d => P.get(d.id)).filter(Boolean);
+  if (!ms.length) { $('#team').innerHTML = ''; return; }
+  const n = ms.length;
+  const rows = ORDER.map(t => ({ t, w: ms.filter(p => eff(t, p.t) >= 2).length, r: ms.filter(p => eff(t, p.t) <= .5).length }));
+  const sets = S.deck.map(d => { const p = P.get(d.id); return (d.moves.length ? d.moves : autoMoves(p)).map(id => M.get(id)).filter(m => m && m.c !== 1); });
+  const cov = ORDER.map(t => ({ t, ok: sets.some(s => s.some(m => D.eff[m.t-1][t-1] >= 2)) }));
+  const okN = cov.filter(c => c.ok).length;
+  const warn = rows.filter(x => x.w >= 2 && x.w > x.r);
+  $('#team').innerHTML = `<div class="card"><h2>チームの守りチェック</h2>
+      <p class="note" style="margin:-4px 0 10px">各タイプの技を受けたとき、弱点（×2以上）のメンバー数と、半減以下で受けられるメンバー数です。${warn.length ? `<b style="color:var(--acc)">${warn.map(x => TN[x.t]).join('・')}</b> の技に弱いメンバーが多めです。` : '大きな穴はありません。'}</p>
+      <div class="tw hd"><span>攻撃タイプ</span><span>弱いメンバー</span><span>強いメンバー</span></div>
+      ${rows.map(x => `<div class="tw${x.w >= 2 && x.w > x.r ? ' warn' : ''}">${chip(x.t, 1)}<span class="b w"><i style="width:${x.w / n * 100}%"></i>${x.w}</span><span class="b r"><i style="width:${x.r / n * 100}%"></i>${x.r}</span></div>`).join('')}
+    </div>
+    <div class="card cov"><h2>技でばつぐんを取れるタイプ</h2>
+      <p><span class="big">${okN}</span> / 18 タイプ</p>
+      <p class="note" style="margin-bottom:10px">登録した技（未設定ならおまかせ）で、そのタイプ単体のポケモンに×2以上を取れるか。灰色は誰もばつぐんを取れないタイプです。</p>
+      <div class="chips">${cov.map(c => c.ok ? chip(c.t) : `<span class="ty off">${TN[c.t]}</span>`).join('')}</div>
+    </div>`;
+}
+
+// ---------- ポケモン選択 ----------
+const dlgP = $('#dlgP'), dlgM = $('#dlgM');
+let pMode = null; // {add:true} | {swap:i}
+function openPicker(mode) {
+  pMode = mode; $('#pq').value = ''; renderPicker();
+  dlgP.showModal();
+  if (matchMedia('(pointer:fine)').matches) $('#pq').focus();
+}
+function renderPicker() {
+  const v = $('#pq').value;
+  const list = v.trim() ? find(v, 60) : D.pokemon.filter(p => !p.mega).slice(0, 60);
+  $('#plist').innerHTML = list.map(p => `<button class="pbtn" type="button" data-pick="${p.id}">${pic(p)}<small>${dexNo(p)}</small><b>${esc(p.ja)}</b><span class="chips" style="justify-content:center">${p.t.map(t => chip(t, 1)).join('')}</span></button>`).join('')
+    + (list.length ? (v.trim() ? '' : '<p class="note" style="grid-column:1/-1">ほかのポケモンは名前で検索してください。</p>') : '<p class="note">見つかりませんでした。</p>');
+}
+$('#pq').addEventListener('input', renderPicker);
+
+// ---------- 技選択 ----------
+let mIdx = -1, mType = 0;
+function openMoves(i) {
+  mIdx = i; mType = 0; $('#mq').value = '';
+  const p = P.get(S.deck[i].id);
+  $('#dlgMh').textContent = `${p.ja} の技`;
+  renderMoves(); dlgM.showModal();
+}
+function moveCands(p) {
+  const ids = p.l && p.l.length ? p.l : D.moves.map(m => m.id);
+  const own = t => p.t.includes(t) ? 0 : 1;
+  return ids.map(id => M.get(id)).filter(Boolean).sort((a, b) => own(a.t) - own(b.t) || ORDER.indexOf(a.t) - ORDER.indexOf(b.t) || (a.c === 1) - (b.c === 1) || b.p - a.p);
+}
+function renderMoves() {
+  const d = S.deck[mIdx], p = P.get(d.id);
+  $('#msel').innerHTML = [0, 1, 2, 3].map(k => {
+    const m = M.get(d.moves[k]);
+    return m ? `<button class="on" type="button" data-unmove="${m.id}" aria-label="${esc(m.ja)}をはずす">${chip(m.t, 1)}${esc(m.ja)}</button>` : `<button type="button" disabled><small>技 ${k + 1}</small></button>`;
+  }).join('');
+  const all = moveCands(p);
+  const types = ORDER.filter(t => all.some(m => m.t === t));
+  $('#mfil').innerHTML = `<button class="ty all" type="button" data-mt="0" aria-pressed="${!mType}">すべて</button>` + types.map(t => `<button class="ty" type="button" data-mt="${t}" aria-pressed="${mType === t}" style="--tc:${TC[t]};--tt:${TT[t]}">${TN[t]}</button>`).join('');
+  const w = kata($('#mq').value);
+  const list = all.filter(m => (!mType || m.t === mType) && (!w || m.key.includes(w)));
+  $('#mlist').innerHTML = list.map(m => {
+    const on = d.moves.includes(m.id);
+    return `<button class="mrow" type="button" data-move="${m.id}" aria-pressed="${on}">${chip(m.t, 1)}<span><b>${esc(m.ja)}</b><small>${CAT[m.c]}${m.c !== 1 ? '・威力' + (m.p || '－') : ''}${p.t.includes(m.t) && m.c !== 1 ? '・タイプ一致' : ''}</small></span><span class="ck">${on ? '✓' : ''}</span></button>`;
+  }).join('') || '<p class="note">見つかりませんでした。</p>';
+}
+$('#mq').addEventListener('input', renderMoves);
+
+// ---------- トースト ----------
+let tTimer, undo = null;
+function toast(msg, onUndo) {
+  $('#toastMsg').textContent = msg; undo = onUndo || null;
+  $('#toastBtn').hidden = !onUndo; $('#toast').hidden = false;
+  clearTimeout(tTimer); tTimer = setTimeout(() => { $('#toast').hidden = true; undo = null; }, onUndo ? 6000 : 2500);
+}
+$('#toastBtn').addEventListener('click', () => { if (undo) undo(); $('#toast').hidden = true; undo = null; });
+
+// ---------- クリック操作 ----------
+const changed = () => { S.sample = false; save(); renderDeck(); renderBattle(); };
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,[data-act]');
+  if (!t) return;
+  if (t.dataset.foe) return pickFoe(+t.dataset.foe);
+  if (t.dataset.pick) {
+    const id = +t.dataset.pick; dlgP.close();
+    if (pMode && pMode.swap != null) { S.deck[pMode.swap] = { id, moves: [] }; changed(); openMoves(pMode.swap); }
+    else if (S.deck.length < 6) { S.deck.push({ id, moves: [] }); changed(); openMoves(S.deck.length - 1); }
+    return;
+  }
+  if (t.dataset.move) {
+    const d = S.deck[mIdx], id = +t.dataset.move;
+    if (d.moves.includes(id)) d.moves = d.moves.filter(x => x !== id);
+    else if (d.moves.length >= 4) return toast('技は4つまでです。上の技をタップしてはずしてください');
+    else d.moves.push(id);
+    S.sample = false; save(); renderMoves(); return;
+  }
+  if (t.dataset.unmove) { const d = S.deck[mIdx]; d.moves = d.moves.filter(x => x !== +t.dataset.unmove); save(); renderMoves(); return; }
+  if (t.dataset.mt != null) { mType = +t.dataset.mt; renderMoves(); return; }
+  const i = +t.dataset.i;
+  switch (t.dataset.act) {
+    case 'close': t.closest('dialog').close(); break;
+    case 'add': openPicker({ add: true }); break;
+    case 'swap': openPicker({ swap: i }); break;
+    case 'moves': openMoves(i); break;
+    case 'del': {
+      const old = S.deck.splice(i, 1)[0]; changed();
+      toast(`${P.get(old.id).ja} をはずしました`, () => { S.deck.splice(i, 0, old); changed(); });
+      break;
+    }
+    case 'clear': {
+      const old = S.deck; S.deck = []; changed();
+      toast('デッキを空にしました', () => { S.deck = old; changed(); });
+      break;
+    }
+    case 'mauto': { const d = S.deck[mIdx]; d.moves = autoMoves(P.get(d.id)); S.sample = false; save(); renderMoves(); break; }
+    case 'mclear': { S.deck[mIdx].moves = []; save(); renderMoves(); break; }
+    case 'bkcopy': {
+      const txt = $('#bktext').value;
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast('コピーしました'), () => { $('#bktext').select(); toast('文字を長押ししてコピーしてください'); });
+      else { $('#bktext').select(); toast('文字を長押ししてコピーしてください'); }
+      break;
+    }
+    case 'bkload': {
+      try {
+        const v = JSON.parse($('#bktext').value);
+        const deck = (Array.isArray(v) ? v : v.deck).filter(d => P.has(+d.id)).slice(0, 6).map(d => ({ id: +d.id, moves: (d.moves || []).map(Number).filter(id => M.has(id)).slice(0, 4) }));
+        const old = S.deck; S.deck = deck; changed();
+        toast(`${deck.length}匹を読み込みました`, () => { S.deck = old; changed(); });
+      } catch (err) { toast('読み込めませんでした。コピーした文字をそのまま貼りつけてください'); }
+      break;
+    }
+  }
+});
+dlgM.addEventListener('close', () => { renderDeck(); renderBattle(); });
+for (const d of [dlgP, dlgM]) d.addEventListener('click', e => { if (e.target === d) d.close(); });
+$('#bk').addEventListener('toggle', () => { if ($('#bk').open) $('#bktext').value = JSON.stringify({ app: 'za-battle-navi', deck: S.deck }); });
+
+// ---------- 相性表 ----------
+function renderChart() {
+  const tb = $('#chart');
+  tb.innerHTML = `<thead><tr><th class="corner">攻撃↓ 防御→</th>${ORDER.map(d => `<th scope="col" data-d="${d}" style="--tc:${TC[d]};--tt:${TT[d]}" title="${TN[d]}">${TS[d]}</th>`).join('')}</tr></thead><tbody>`
+    + ORDER.map(a => `<tr><th scope="row">${chip(a, 1)}</th>${ORDER.map(d => { const m = D.eff[a-1][d-1]; return `<td class="${mc(m)}" data-a="${a}" data-d="${d}">${m >= 2 ? '◎' : m === .5 ? '△' : m === 0 ? '×' : ''}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+}
+$('#chart').addEventListener('click', e => {
+  const c = e.target.closest('td');
+  if (!c) return;
+  const a = +c.dataset.a, d = +c.dataset.d, m = D.eff[a-1][d-1];
+  $('#chart').querySelectorAll('td').forEach(x => { const on = +x.dataset.a === a || +x.dataset.d === d; x.classList.toggle('dim', !on); x.classList.toggle('hl', x === c); });
+  $('#readout').innerHTML = `${chip(a)} の技 → ${chip(d)} のポケモン <span class="mx ${mc(m)}">${fx(m)}</span>${m >= 2 ? 'ばつぐん' : m === 0 ? '効果なし' : m < 1 ? 'いまひとつ' : 'ふつう'}`;
+});
+
+// ---------- 画面切り替え ----------
+const VIEWS = ['battle', 'deck', 'chart'];
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'battle';
+  for (const x of VIEWS) $('#v-' + x).hidden = x !== v;
+  document.querySelectorAll('.tabs a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+
+$('#built').textContent = D.built;
+renderChart(); renderDeck(); renderBattle(); route(); save();
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

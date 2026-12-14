@@ -1,0 +1,17 @@
+{
+  "name": "Z-A バトルナビ",
+  "short_name": "バトルナビ",
+  "description": "ポケモンレジェンズ Z-A 用の非公式バトル補助ツール",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eceae4",
+  "theme_color": "#1a1b1e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
