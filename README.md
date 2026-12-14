@@ -3,6 +3,9 @@
 ポケモンレジェンズ Z-A のバトルを手伝う iPad 向けの Web アプリです。
 Safari で開いて「ホーム画面に追加」すると、普通のアプリのように全画面で使えます。
 
+**公開中のURL：** https://rmatsumoto0926-maker.github.io/za-battle-navi/
+（このフォルダを `git push` すると、1分ほどで自動的に更新されます）
+
 ## できること
 
 | 画面 | 内容 |
