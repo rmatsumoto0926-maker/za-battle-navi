@@ -139,6 +139,24 @@ main{max-width:1320px;margin:0 auto;padding:20px max(20px,env(safe-area-inset-ri
 .big{font-size:40px;font-weight:800;line-height:1}
 details.bk{margin-top:16px}
 .savecard{margin-top:16px}
+.shead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:20px 0 10px}
+.shead h3{font-size:19px;margin-right:auto}
+.slot .btn{padding:0 9px;font-size:15px}
+.slots.box{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}
+.box .slot{padding:12px;gap:9px;border-radius:18px}
+.box .slot .hd{grid-template-columns:60px minmax(0,1fr)}
+.box .slot .hd .pic{width:60px}
+.box .slot h3{font-size:17px}
+.box .slot.add{min-height:150px;font-size:16px}
+.bmv{display:flex;flex-wrap:wrap;gap:4px 10px;margin:0;padding:0;list-style:none;font-size:14px;font-weight:800}
+.bmv li{display:flex;align-items:center;gap:4px}
+.bmv .none{color:var(--mute);font-weight:500}
+.subhead{margin-top:10px}
+.mon.mini{grid-template-columns:64px minmax(0,1fr) 52px;gap:12px;padding:12px}
+.mon.mini>.pic{width:64px}
+.mon.mini .mark{font-size:28px}
+.mon.mini .btn{margin-top:10px}
+.pbtn .sm{font-weight:800;font-size:14px}
 .savecard h3{font-size:17px;margin-top:18px}
 .savedmark{font-size:14px;font-weight:800;color:var(--ok)}
 .ok{color:var(--ok)}.ng{color:var(--acc)}
@@ -240,12 +258,14 @@ footer{max-width:1320px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-rig
 
   <section id="v-deck" hidden>
     <div class="dhead">
-      <h2>マイデッキ <span id="cnt" class="note"></span></h2>
+      <h2>マイデッキ</h2>
       <span class="savedmark" id="savedTop" role="status"></span>
-      <button class="btn soft" type="button" data-act="clear">すべてはずす</button>
     </div>
     <div id="banner"></div>
+    <div class="shead"><h3>手持ち <span id="cnt" class="note"></span></h3><button class="btn soft" type="button" data-act="clear">手持ちを空にする</button></div>
     <div class="slots" id="slots"></div>
+    <div class="shead"><h3>控え <span id="bcnt" class="note"></span></h3><span class="note">入れ替え候補を20体まで登録できます。「手持ちへ」で手持ちと交代できます。</span></div>
+    <div class="slots box" id="box"></div>
     <div class="ana" id="team"></div>
     <div class="card savecard">
       <h2>デッキの保存</h2>
@@ -308,6 +328,12 @@ footer{max-width:1320px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-rig
   <div class="db"><div class="mlist" id="mlist"></div></div>
 </dialog>
 
+<dialog id="dlgS" aria-labelledby="dlgSh">
+  <div class="dh"><h2 id="dlgSh">入れ替え</h2><button class="btn soft" type="button" data-act="close">やめる</button></div>
+  <div class="dt"><p class="note" id="swNote" style="margin:0"></p></div>
+  <div class="db"><div class="pgrid" id="slist"></div></div>
+</dialog>
+
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button class="btn" type="button" id="toastBtn" hidden>元に戻す</button></div>
 
 <script src="data.js"></script>
@@ -364,13 +390,14 @@ document.addEventListener('error', e => {
 
 // ---------- 保存 ----------
 const KEY = 'zaBattleNavi.v1';
+const BOX_MAX = 20;
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!S || !Array.isArray(S.deck)) S = { deck: null, recent: [], foe: null, sample: true };
 // 保存: デッキが変わったら時刻を記録し、書けたかどうかを読み戻して確かめる
 let saveOK = true, lastDeck = null;
 const save = () => {
-  const dj = JSON.stringify(S.deck);
+  const dj = JSON.stringify([S.deck, S.box]);
   if (dj !== lastDeck) { S.savedAt = Date.now(); lastDeck = dj; }
   try { const str = JSON.stringify(S); localStorage.setItem(KEY, str); saveOK = localStorage.getItem(KEY) === str; } catch (e) { saveOK = false; }
   renderSave();
@@ -394,7 +421,10 @@ if (!S.deck) {
 }
 if (S.foe == null) { const f = byName('メガリザードンY') || D.pokemon[0]; S.foe = f.id; }
 if (!Array.isArray(S.recent) || !S.recent.length) S.recent = [S.foe];
-S.deck = S.deck.filter(d => P.has(d.id)).map(d => ({ id: d.id, moves: (d.moves || []).filter(id => M.has(id)).slice(0, 4) }));
+// 手持ち(deck)は6体まで、控え(box)は BOX_MAX 体まで
+const clean = a => (Array.isArray(a) ? a : []).filter(d => d && P.has(+d.id)).map(d => ({ id: +d.id, moves: (d.moves || []).map(Number).filter(id => M.has(id)).slice(0, 4) }));
+S.deck = clean(S.deck).slice(0, 6);
+S.box = clean(S.box).slice(0, BOX_MAX);
 
 // ---------- 計算 ----------
 function rate(me, moveIds, foe) {
@@ -489,14 +519,33 @@ function renderBattle() {
     $('#rank').innerHTML = `<div class="card empty"><h2>デッキがまだ空です</h2>
       <p>手持ちのポケモンと技を登録すると、${esc(f.ja)} に出すべきポケモンと、使うべき技を順番に表示します。</p>
       <div class="ideal"><b>いまの相手に効く技のタイプ</b><div class="chips">${good.map(t => chip(t)).join('')}</div></div>
-      <a class="btn pri" href="#deck">マイデッキを登録する</a></div>`;
+      <a class="btn pri" href="#deck">マイデッキを登録する</a></div>` + boxSuggest(f);
     return;
   }
-  const rs = list.map(({ d, p }) => { const auto = !d.moves.length; const r = rate(p, auto ? autoMoves(p) : d.moves, f); return Object.assign(r, { auto, lv: grade(r)[3] }); }).sort((a, b) => b.lv - a.lv || b.score - a.score);
+  const rs = list.map(({ d, p }) => rateEntry(d, p, f)).sort((a, b) => b.lv - a.lv || b.score - a.score);
   const maxV = Math.max(1, ...rs.flatMap(r => r.rows.map(x => x.v)));
-  $('#rank').innerHTML = `<div><div class="rhead"><h2>あなたのデッキから</h2><small>${esc(f.ja)} に強い順</small></div>
+  $('#rank').innerHTML = `<div><div class="rhead"><h2>あなたの手持ちから</h2><small>${esc(f.ja)} に強い順</small></div>
     ${S.sample ? '<p class="note" style="margin:-6px 0 12px">サンプルのデッキで表示しています。マイデッキで自分のポケモンに変えてください。</p>' : ''}
-    <div class="mons">${rs.map((r, i) => monCard(r, i, maxV)).join('')}</div></div>`;
+    <div class="mons">${rs.map((r, i) => monCard(r, i, maxV)).join('')}</div></div>` + boxSuggest(f);
+}
+const rateEntry = (d, p, f) => { const auto = !d.moves.length; const r = rate(p, auto ? autoMoves(p) : d.moves, f); return Object.assign(r, { auto, lv: grade(r)[3] }); };
+// 控えの中で、いまの相手に強い上位3体
+function boxSuggest(f) {
+  const bl = S.box.map((d, j) => ({ d, j, p: P.get(d.id) })).filter(x => x.p);
+  if (!bl.length) return '';
+  const rs = bl.map(({ d, j, p }) => Object.assign(rateEntry(d, p, f), { j })).sort((a, b) => b.lv - a.lv || b.score - a.score).slice(0, 3);
+  return `<div class="subhead"><div class="rhead"><h2>控えから入れ替えるなら</h2><small>控え${bl.length}体の中で強い順</small></div>
+    <div class="mons">${rs.map(miniCard).join('')}</div></div>`;
+}
+function miniCard(r) {
+  const [mk, lab, g] = grade(r), b = r.best;
+  return `<article class="mon mini">${pic(r.me)}
+    <div><h3>${esc(r.me.ja)}</h3><div class="chips" style="margin-top:4px">${r.me.t.map(t => chip(t, 1)).join('')}</div>
+      <p class="def">${b ? `いちばん効く技 ${chip(b.m.t, 1)} <b>${esc(b.m.ja)}</b> <span class="mx ${mc(b.mult)}">${fx(b.mult)}</span>` : '攻撃技が登録されていません'}</p>
+      <p class="def">受けるダメージ：相手の${r.inType.map(t => TN[t]).join('・')}技で <span class="mx ${mc(r.inMult)}">${fx(r.inMult)}</span></p>
+      <button class="btn" type="button" data-act="toParty" data-i="${r.j}">手持ちと交代する</button>
+    </div>
+    <div class="mark ${g}">${mk}<small>${lab}</small></div></article>`;
 }
 function monCard(r, i, maxV) {
   const [mk, lab, g] = grade(r);
@@ -521,6 +570,7 @@ function moveLi(x, best, maxV) {
 // ---------- デッキ画面 ----------
 function renderDeck() {
   $('#cnt').textContent = `${S.deck.length} / 6`;
+  $('#bcnt').textContent = `${S.box.length} / ${BOX_MAX}`;
   $('#banner').innerHTML = S.sample && S.deck.length ? `<div class="banner"><p>いまはサンプルのデッキです。自分の手持ちに入れ替えてください。</p><button class="btn pri" type="button" data-act="clear">空にして自分のデッキを作る</button></div>` : '';
   const cards = S.deck.map((d, i) => {
     const p = P.get(d.id);
@@ -532,11 +582,20 @@ function renderDeck() {
       <div class="hd">${pic(p)}<div><small>${dexNo(p)}</small><h3>${esc(p.ja)}</h3><div class="chips" style="margin-top:4px">${p.t.map(t => chip(t, 1)).join('')}</div></div></div>
       <ul class="smv">${mv}</ul>
       ${d.moves.length ? '' : '<p class="note" style="margin:0">技が未設定のときは、おまかせの技で計算します。</p>'}
-      <div class="btns"><button class="btn pri" type="button" data-act="moves" data-i="${i}">技を選ぶ</button><button class="btn" type="button" data-act="swap" data-i="${i}">入れ替え</button><button class="btn soft" type="button" data-act="del" data-i="${i}">はずす</button></div>
+      <div class="btns"><button class="btn pri" type="button" data-act="moves" data-l="deck" data-i="${i}">技を選ぶ</button><button class="btn" type="button" data-act="swapBox" data-i="${i}">控えと交代</button><button class="btn" type="button" data-act="toBox" data-i="${i}">控えへ</button><button class="btn soft" type="button" data-act="del" data-l="deck" data-i="${i}">削除</button></div>
     </article>`;
   }).join('');
-  $('#slots').innerHTML = cards + (S.deck.length < 6 ? `<button class="slot add" type="button" data-act="add">＋ ポケモンを追加</button>` : '');
+  $('#slots').innerHTML = cards + (S.deck.length < 6 ? `<button class="slot add" type="button" data-act="add" data-l="deck">＋ 手持ちに追加</button>` : '');
+  $('#box').innerHTML = S.box.map(boxCard).join('') + (S.box.length < BOX_MAX ? `<button class="slot add" type="button" data-act="add" data-l="box">＋ 控えに追加</button>` : '');
   renderTeam();
+}
+function boxCard(d, j) {
+  const p = P.get(d.id), mv = d.moves.map(id => M.get(id)).filter(Boolean);
+  return `<article class="slot">
+    <div class="hd">${pic(p)}<div><small>${dexNo(p)}</small><h3>${esc(p.ja)}</h3><div class="chips" style="margin-top:4px">${p.t.map(t => chip(t, 1)).join('')}</div></div></div>
+    <ul class="bmv">${mv.length ? mv.map(m => `<li>${chip(m.t, 1)}${esc(m.ja)}</li>`).join('') : '<li class="none">技は未設定（おまかせで計算）</li>'}</ul>
+    <div class="btns"><button class="btn pri" type="button" data-act="toParty" data-i="${j}">手持ちへ</button><button class="btn" type="button" data-act="moves" data-l="box" data-i="${j}">技を選ぶ</button><button class="btn soft" type="button" data-act="del" data-l="box" data-i="${j}">削除</button></div>
+  </article>`;
 }
 function renderTeam() {
   const ms = S.deck.map(d => P.get(d.id)).filter(Boolean);
@@ -561,9 +620,10 @@ function renderTeam() {
 
 // ---------- ポケモン選択 ----------
 const dlgP = $('#dlgP'), dlgM = $('#dlgM');
-let pMode = null; // {add:true} | {swap:i}
+let pMode = null; // {add:'deck'|'box'}
 function openPicker(mode) {
   pMode = mode; $('#pq').value = ''; renderPicker();
+  $('#dlgPh').textContent = mode.add === 'box' ? '控えに追加するポケモン' : '手持ちに追加するポケモン';
   dlgP.showModal();
   if (matchMedia('(pointer:fine)').matches) $('#pq').focus();
 }
@@ -576,10 +636,11 @@ function renderPicker() {
 $('#pq').addEventListener('input', renderPicker);
 
 // ---------- 技選択 ----------
-let mIdx = -1, mType = 0;
-function openMoves(i) {
-  mIdx = i; mType = 0; $('#mq').value = '';
-  const p = P.get(S.deck[i].id);
+let mL = 'deck', mIdx = -1, mType = 0;
+const cur = () => S[mL][mIdx];
+function openMoves(l, i) {
+  mL = l; mIdx = i; mType = 0; $('#mq').value = '';
+  const p = P.get(cur().id);
   $('#dlgMh').textContent = `${p.ja} の技`;
   renderMoves(); dlgM.showModal();
 }
@@ -589,7 +650,7 @@ function moveCands(p) {
   return ids.map(id => M.get(id)).filter(Boolean).sort((a, b) => own(a.t) - own(b.t) || ORDER.indexOf(a.t) - ORDER.indexOf(b.t) || (a.c === 1) - (b.c === 1) || b.p - a.p);
 }
 function renderMoves() {
-  const d = S.deck[mIdx], p = P.get(d.id);
+  const d = cur(), p = P.get(d.id);
   $('#msel').innerHTML = [0, 1, 2, 3].map(k => {
     const m = M.get(d.moves[k]);
     return m ? `<button class="on" type="button" data-unmove="${m.id}" aria-label="${esc(m.ja)}をはずす">${chip(m.t, 1)}${esc(m.ja)}</button>` : `<button type="button" disabled><small>技 ${k + 1}</small></button>`;
@@ -605,6 +666,22 @@ function renderMoves() {
   }).join('') || '<p class="note">見つかりませんでした。</p>';
 }
 $('#mq').addEventListener('input', renderMoves);
+
+// ---------- 手持ち ⇔ 控え の入れ替え ----------
+const dlgS = $('#dlgS');
+let sw = null;
+function openSwap(from, i) {
+  const to = from === 'deck' ? 'box' : 'deck';
+  sw = { from, i, to };
+  const me = P.get(S[from][i].id), f = P.get(S.foe);
+  $('#dlgSh').textContent = `${me.ja} と入れ替える${to === 'deck' ? '手持ち' : '控え'}を選ぶ`;
+  $('#swNote').textContent = f ? `マークは、いまの相手（${f.ja}）との相性です。` : '';
+  $('#slist').innerHTML = S[to].map((d, k) => {
+    const p = P.get(d.id), gr = f ? grade(rateEntry(d, p, f)) : null;
+    return `<button class="pbtn" type="button" data-swap="${k}">${pic(p)}<b>${esc(p.ja)}</b><span class="chips" style="justify-content:center">${p.t.map(t => chip(t, 1)).join('')}</span>${gr ? `<span class="sm ${gr[2]}">${gr[0]} ${gr[1]}</span>` : ''}</button>`;
+  }).join('');
+  dlgS.showModal();
+}
 
 // ---------- トースト ----------
 let tTimer, undo = null;
@@ -642,7 +719,7 @@ function renderSave() {
 const pad = n => String(n).padStart(2, '0');
 function deckFile() {
   const d = new Date();
-  const body = JSON.stringify({ app: 'za-battle-navi', v: 1, savedAt: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`, deck: S.deck });
+  const body = JSON.stringify({ app: 'za-battle-navi', v: 2, savedAt: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`, deck: S.deck, box: S.box });
   return new File([body], `zanavi-deck-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`, { type: 'application/json' });
 }
 function download(f) {
@@ -654,9 +731,9 @@ function download(f) {
 function loadDeckText(txt) {
   const v = JSON.parse(txt), src = Array.isArray(v) ? v : v && v.deck;
   if (!Array.isArray(src)) throw new Error('not a deck');
-  const deck = src.filter(d => d && P.has(+d.id)).slice(0, 6).map(d => ({ id: +d.id, moves: (d.moves || []).map(Number).filter(id => M.has(id)).slice(0, 4) }));
-  const old = S.deck; S.deck = deck; changed();
-  toast(`${deck.length}匹を読み込みました`, () => { S.deck = old; changed(); });
+  const deck = clean(src).slice(0, 6), box = v && Array.isArray(v.box) ? clean(v.box).slice(0, BOX_MAX) : S.box;
+  const old = [S.deck, S.box]; S.deck = deck; S.box = box; changed();
+  toast(`手持ち${deck.length}匹・控え${box.length}匹を読み込みました`, () => { [S.deck, S.box] = old; changed(); });
 }
 $('#ffile').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = '';
@@ -671,38 +748,60 @@ document.addEventListener('click', e => {
   if (!t) return;
   if (t.dataset.foe) return pickFoe(+t.dataset.foe);
   if (t.dataset.pick) {
-    const id = +t.dataset.pick; dlgP.close();
-    if (pMode && pMode.swap != null) { S.deck[pMode.swap] = { id, moves: [] }; changed(); openMoves(pMode.swap); }
-    else if (S.deck.length < 6) { S.deck.push({ id, moves: [] }); changed(); openMoves(S.deck.length - 1); }
+    const id = +t.dataset.pick, l = (pMode && pMode.add) || 'deck'; dlgP.close();
+    if (S[l].length < (l === 'box' ? BOX_MAX : 6)) { S[l].push({ id, moves: [] }); changed(); openMoves(l, S[l].length - 1); }
+    return;
+  }
+  if (t.dataset.swap != null) {
+    const k = +t.dataset.swap, { from, i, to } = sw; dlgS.close();
+    const a = P.get(S[from][i].id).ja, b = P.get(S[to][k].id).ja;
+    const flip = () => { const x = S[from][i]; S[from][i] = S[to][k]; S[to][k] = x; changed(); };
+    flip();
+    toast(`${a} と ${b} を入れ替えました`, flip);
     return;
   }
   if (t.dataset.move) {
-    const d = S.deck[mIdx], id = +t.dataset.move;
+    const d = cur(), id = +t.dataset.move;
     if (d.moves.includes(id)) d.moves = d.moves.filter(x => x !== id);
     else if (d.moves.length >= 4) return toast('技は4つまでです。上の技をタップしてはずしてください');
     else d.moves.push(id);
     S.sample = false; save(); renderMoves(); return;
   }
-  if (t.dataset.unmove) { const d = S.deck[mIdx]; d.moves = d.moves.filter(x => x !== +t.dataset.unmove); save(); renderMoves(); return; }
+  if (t.dataset.unmove) { const d = cur(); d.moves = d.moves.filter(x => x !== +t.dataset.unmove); save(); renderMoves(); return; }
   if (t.dataset.mt != null) { mType = +t.dataset.mt; renderMoves(); return; }
-  const i = +t.dataset.i;
+  const i = +t.dataset.i, l = t.dataset.l === 'box' ? 'box' : 'deck';
   switch (t.dataset.act) {
     case 'close': t.closest('dialog').close(); break;
-    case 'add': openPicker({ add: true }); break;
-    case 'swap': openPicker({ swap: i }); break;
-    case 'moves': openMoves(i); break;
+    case 'add': openPicker({ add: l }); break;
+    case 'moves': openMoves(l, i); break;
     case 'del': {
-      const old = S.deck.splice(i, 1)[0]; changed();
-      toast(`${P.get(old.id).ja} をはずしました`, () => { S.deck.splice(i, 0, old); changed(); });
+      const old = S[l].splice(i, 1)[0]; changed();
+      toast(`${P.get(old.id).ja} を${l === 'box' ? '控えから' : '手持ちから'}削除しました`, () => { S[l].splice(i, 0, old); changed(); });
+      break;
+    }
+    case 'toBox': {
+      if (S.box.length >= BOX_MAX) { toast(`控えは${BOX_MAX}体までです。「控えと交代」を使うか、控えを削除してください`); break; }
+      const x = S.deck.splice(i, 1)[0]; S.box.push(x); changed();
+      toast(`${P.get(x.id).ja} を控えに移しました`, () => { S.box.splice(S.box.indexOf(x), 1); S.deck.splice(i, 0, x); changed(); });
+      break;
+    }
+    case 'swapBox': {
+      if (!S.box.length) { toast('控えがいません。「＋ 控えに追加」から登録してください'); break; }
+      openSwap('deck', i); break;
+    }
+    case 'toParty': {
+      if (S.deck.length >= 6) { openSwap('box', i); break; }
+      const x = S.box.splice(i, 1)[0]; S.deck.push(x); changed();
+      toast(`${P.get(x.id).ja} を手持ちに入れました`, () => { S.deck.splice(S.deck.indexOf(x), 1); S.box.splice(i, 0, x); changed(); });
       break;
     }
     case 'clear': {
       const old = S.deck; S.deck = []; changed();
-      toast('デッキを空にしました', () => { S.deck = old; changed(); });
+      toast('手持ちを空にしました', () => { S.deck = old; changed(); });
       break;
     }
-    case 'mauto': { const d = S.deck[mIdx]; d.moves = autoMoves(P.get(d.id)); S.sample = false; save(); renderMoves(); break; }
-    case 'mclear': { S.deck[mIdx].moves = []; save(); renderMoves(); break; }
+    case 'mauto': { const d = cur(); d.moves = autoMoves(P.get(d.id)); S.sample = false; save(); renderMoves(); break; }
+    case 'mclear': { cur().moves = []; save(); renderMoves(); break; }
     case 'bkcopy': {
       const txt = $('#bktext').value;
       if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast('コピーしました'), () => { $('#bktext').select(); toast('文字を長押ししてコピーしてください'); });
@@ -724,8 +823,8 @@ document.addEventListener('click', e => {
   }
 });
 dlgM.addEventListener('close', () => { renderDeck(); renderBattle(); });
-for (const d of [dlgP, dlgM]) d.addEventListener('click', e => { if (e.target === d) d.close(); });
-$('#bk').addEventListener('toggle', () => { if ($('#bk').open) $('#bktext').value = JSON.stringify({ app: 'za-battle-navi', deck: S.deck }); });
+for (const d of [dlgP, dlgM, dlgS]) d.addEventListener('click', e => { if (e.target === d) d.close(); });
+$('#bk').addEventListener('toggle', () => { if ($('#bk').open) $('#bktext').value = JSON.stringify({ app: 'za-battle-navi', deck: S.deck, box: S.box }); });
 
 // ---------- 相性表 ----------
 function renderChart() {
@@ -752,7 +851,7 @@ function route() {
 addEventListener('hashchange', route);
 
 $('#built').textContent = D.built;
-lastDeck = JSON.stringify(S.deck);
+lastDeck = JSON.stringify([S.deck, S.box]);
 renderChart(); renderDeck(); renderBattle(); route(); save(); askPersist();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
